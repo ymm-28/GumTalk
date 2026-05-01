@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4ecd8">
+<title>ガムトーク</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f4ecd8;
+    --paper-2: #ead9b8;
+    --ink: #231f1d;
+    --lip: #d94a3d;
+    --lip-shadow: #7a1d1a;
+    --tongue: #e87a7a;
+    --mouth: #1a0e0c;
+    --tooth: #fffaee;
+    --accent: #ffd84d;
+    --accent-shadow: #e6b91a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  
+  body {
+    background:
+      radial-gradient(circle at 15% 15%, #fff9eb 0%, transparent 45%),
+      radial-gradient(circle at 85% 85%, #eed29e 0%, transparent 55%),
+      var(--paper);
+    color: var(--ink);
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+    user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
+    background-attachment: fixed;
+  }
+
+  /* 紙のざらつき（オーバーレイ） */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.15 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+    mix-blend-mode: multiply; opacity: 0.6;
+  }
+
+  .app {
+    position: relative; z-index: 2;
+    height: 100dvh; height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  }
+
+  header {
+    width: 100%; text-align: center; padding: 20px 0 0; flex-shrink: 0;
+  }
+
+  .title {
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    font-size: clamp(44px, 12vw, 68px);
+    font-weight: 900; letter-spacing: 0.08em;
+    color: var(--ink);
+    
+    /* 背景と枠線のデザインを追加 */
+    display: inline-block;
+    padding: 10px 36px;
+    border: 4px solid var(--ink);
+    border-radius: 50px;
+    
+    /* ポップなストライプ背景 */
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--accent),
+      var(--accent) 15px,
+      #ffe885 15px,
+      #ffe885 30px
+    );
+    
+    /* 看板のような立体的な影 */
+    box-shadow: 0 8px 0 var(--accent-shadow), 0 12px 0 var(--ink), 0 16px 15px rgba(0,0,0,0.15);
+    
+    /* 傾きをなくしてまっすぐに */
+    transform: none;
+    
+    /* 文字を目立たせるための白フチ */
+    text-shadow: 
+      2px 2px 0 #fff, -2px -2px 0 #fff, 
+      2px -2px 0 #fff, -2px 2px 0 #fff,
+      0 4px 0 #fff, 2px 4px 0 #fff, -2px 4px 0 #fff;
+  }
+
+  /* 口エリア */
+  .stage {
+    flex: 1; width: 100%; max-width: 600px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; min-height: 0;
+    /* 口全体を少し上に上げるための余白調整 */
+    margin-bottom: 10vh;
+  }
+
+  .mouth-wrap {
+    position: relative; width: min(98vw, 540px); aspect-ratio: 1/1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .mouth-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    filter: drop-shadow(0 14px 28px rgba(100, 30, 20, 0.3));
+    transition: transform 0.1s;
+  }
+  .mouth-wrap:active .mouth-svg {
+    transform: scale(0.97);
+  }
+
+  /* スロット（口の中） */
+  .reel-window {
+    position: absolute;
+    left: 18%; top: 36%; width: 64%; height: 34%;
+    overflow: hidden;
+    border-radius: 50%/55%;
+    box-shadow: inset 0 16px 28px rgba(0,0,0,0.65), inset 0 -10px 20px rgba(0,0,0,0.5);
+    background: radial-gradient(ellipse at center, #351410 0%, #0a0302 85%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .reel {
+    position: relative; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    will-change: transform;
+  }
+  .reel-item {
+    position: absolute; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff;
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    font-weight: 700; font-size: clamp(20px, 6vw, 30px);
+    text-align: center; letter-spacing: 0.05em;
+    text-shadow: 0 3px 8px rgba(0,0,0,0.8);
+    white-space: nowrap;
+    will-change: transform, filter;
+    transition: opacity 0.2s;
+  }
+
+  /* 上下のフェードマスク */
+  .reel-window::before, .reel-window::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 35%; pointer-events: none; z-index: 2;
+  }
+  .reel-window::before { top: 0; background: linear-gradient(to bottom, rgba(5,1,1,0.98), transparent); }
+  .reel-window::after { bottom: 0; background: linear-gradient(to top, rgba(5,1,1,0.98), transparent); }
+
+  /* 下部ボタン */
+  .controls {
+    flex-shrink: 0; width: 100%; max-width: 600px;
+    display: flex; justify-content: center; gap: 16px;
+    padding: 10px 0 32px;
+  }
+  .btn {
+    appearance: none; border: 3px solid var(--ink);
+    background: var(--accent); color: var(--ink);
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    font-weight: 900; font-size: clamp(28px, 6vw, 36px); letter-spacing: 0.15em;
+    padding: 24px 56px; border-radius: 999px;
+    box-shadow: 0 6px 0 var(--accent-shadow), 0 10px 0 var(--ink), 0 14px 10px rgba(0,0,0,0.15);
+    cursor: pointer; position: relative;
+    transition: all 0.1s;
+  }
+  .btn:active {
+    transform: translateY(6px);
+    box-shadow: 0 0 0 var(--accent-shadow), 0 4px 0 var(--ink), 0 4px 4px rgba(0,0,0,0.1);
+  }
+  .btn[disabled] { opacity: 0.6; cursor: not-allowed; transform: translateY(6px); box-shadow: 0 4px 0 var(--ink); }
+
+  /* スロット停止後の文字拡大アニメーション */
+  @keyframes resultPop {
+    0%   { 
+      transform: translate(0, -50%) scale(1); 
+      color: #fff; 
+      text-shadow: 0 3px 8px rgba(0,0,0,0.8); 
+    }
+    40%  { 
+      transform: translate(0, -50%) scale(1.35); 
+      color: var(--accent); 
+      text-shadow: 
+        2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 
+        2px -2px 0 var(--ink), -2px 2px 0 var(--ink),
+        0 4px 0 var(--ink),
+        0 0 20px rgba(255,216,77,0.8); 
+    }
+    100% { 
+      transform: translate(0, -50%) scale(1.2); 
+      color: var(--accent); 
+      text-shadow: 
+        2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 
+        2px -2px 0 var(--ink), -2px 2px 0 var(--ink),
+        0 4px 0 var(--ink),
+        0 0 20px rgba(255,216,77,0.8); 
+    }
+  }
+  .reel-item.result-pop {
+    transform: translate(0, -50%) scale(1.2);
+    color: var(--accent);
+    text-shadow: 
+      2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 
+      2px -2px 0 var(--ink), -2px 2px 0 var(--ink),
+      0 4px 0 var(--ink),
+      0 0 20px rgba(255,216,77,0.8);
+    animation: resultPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    z-index: 100;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="title">ガムトーク</div>
+  </header>
+
+  <div class="stage">
+    <div class="mouth-wrap" id="mouthWrap" role="button" aria-label="スロットを回す">
+      <!-- 質感を高めた口のSVG -->
+      <svg class="mouth-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <defs>
+          <radialGradient id="lipG" cx="50%" cy="45%" r="65%">
+            <stop offset="0%" stop-color="#f56e62"/>
+            <stop offset="60%" stop-color="#d94a3d"/>
+            <stop offset="100%" stop-color="#8c1f16"/>
+          </radialGradient>
+          <radialGradient id="mouthG" cx="50%" cy="40%" r="70%">
+            <stop offset="0%" stop-color="#4a1914"/>
+            <stop offset="50%" stop-color="#180706"/>
+            <stop offset="100%" stop-color="#000"/>
+          </radialGradient>
+          <linearGradient id="tongueG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f59898"/>
+            <stop offset="100%" stop-color="#b84646"/>
+          </linearGradient>
+        </defs>
+
+        <!-- 唇の外形 -->
+        <path d="
+          M 8,52
+          C 10,40 22,30 35,30
+          C 42,30 46,34 50,38
+          C 54,34 58,30 65,30
+          C 78,30 90,40 92,52
+          C 92,68 75,84 50,84
+          C 25,84 8,68 8,52 Z"
+          fill="url(#lipG)" stroke="#4a0f0b" stroke-width="1.5" stroke-linejoin="round"/>
+
+        <!-- 口の中（暗い穴） -->
+        <ellipse cx="50" cy="55" rx="32" ry="17" fill="url(#mouthG)"/>
+
+        <!-- 上の歯 -->
+        <g fill="#fffdf5" stroke="#b0a078" stroke-width="0.5">
+          <rect x="26" y="40" width="6.5" height="6" rx="1.5"/>
+          <rect x="33.5" y="39" width="6.5" height="7" rx="1.5"/>
+          <rect x="41" y="38.5" width="7" height="7.5" rx="1.5"/>
+          <rect x="49" y="38.5" width="7" height="7.5" rx="1.5"/>
+          <rect x="57" y="39" width="6.5" height="7" rx="1.5"/>
+          <rect x="64.5" y="40" width="6.5" height="6" rx="1.5"/>
+        </g>
+        <!-- 歯の立体的な影 -->
+        <path d="M 26,46 Q 50,49.5 71,46" stroke="rgba(0,0,0,0.4)" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+
+        <!-- 舌 -->
+        <ellipse cx="50" cy="72" rx="22" ry="9" fill="url(#tongueG)" opacity="0.95"/>
+        <path d="M 50,66 Q 50,73 50,78" stroke="#8a3030" stroke-width="1" fill="none" opacity="0.7" stroke-linecap="round"/>
+      </svg>
+
+      <!-- スロット領域 -->
+      <div class="reel-window" id="reelWindow">
+        <div class="reel" id="reel"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="spinBtn">スタート</button>
+  </div>
+</div>
+
+<script>
+// ガムトーク用 トークテーマ (一部省略せずそのまま)
+const THEMES = ["みかんの話", "りんごの話", "バナナの話", "いちごの話", "スイカの話", "ぶどうの話", "メロンの話", "桃の話", "梨の話", "柿の話", "パイナップルの話", "キウイの話", "レモンの話", "さくらんぼの話", "栗の話", "パパイヤの話", "マンゴーの話", "ライムの話", "ゆずの話", "かぼすの話", "トマトの話", "きゅうりの話", "なすの話", "ピーマンの話", "にんじんの話", "じゃがいもの話", "たまねぎの話", "キャベツの話", "レタスの話", "白菜の話", "大根の話", "ごぼうの話", "れんこんの話", "しょうがの話", "にんにくの話", "ねぎの話", "ほうれん草の話", "ブロッコリーの話", "アボカドの話", "とうもろこしの話", "カレーの話", "ラーメンの話", "うどんの話", "そばの話", "パスタの話", "ピザの話", "寿司の話", "刺身の話", "天ぷらの話", "おでんの話", "餃子の話", "しゅうまいの話", "ハンバーグの話", "オムライスの話", "唐揚げの話", "とんかつの話", "コロッケの話", "お好み焼きの話", "たこ焼きの話", "焼きそばの話", "牛丼の話", "親子丼の話", "カツ丼の話", "ちらし寿司の話", "チャーハンの話", "おにぎりの話", "卵焼きの話", "目玉焼きの話", "味噌汁の話", "お吸い物の話", "ちくわの話", "かまぼこの話", "はんぺんの話", "こんにゃくの話", "油揚げの話", "豆腐の話", "納豆の話", "梅干しの話", "漬物の話", "佃煮の話", "わさびの話", "しょうゆの話", "みその話", "塩の話", "砂糖の話", "酢の話", "ソースの話", "マヨネーズの話", "ケチャップの話", "ドレッシングの話", "アイスクリームの話", "ソフトクリームの話", "かき氷の話", "プリンの話", "ゼリーの話", "ヨーグルトの話", "チョコレートの話", "クッキーの話", "ケーキの話", "ドーナツの話", "ポップコーンの話", "綿あめの話", "せんべいの話", "ガムの話", "あめ玉の話", "グミの話", "ラムネの話", "ようかんの話", "大福の話", "団子の話", "ポテトチップスの話", "チーズの話", "バターの話", "パンの話", "食パンの話", "あんパンの話", "クロワッサンの話", "サンドイッチの話", "ホットドッグの話", "ハンバーガーの話", "コーヒーの話", "紅茶の話", "緑茶の話", "麦茶の話", "牛乳の話", "ジュースの話", "炭酸水の話", "コーラの話", "水の話", "お酒の話", "ビールの話", "ワインの話", "日本酒の話", "焼酎の話", "カクテルの話", "ホットココアの話", "抹茶の話", "レモンティーの話", "スムージーの話", "タピオカの話", "犬の話", "猫の話", "うさぎの話", "ハムスターの話", "金魚の話", "熱帯魚の話", "鳥の話", "インコの話", "カナリアの話", "フクロウの話", "馬の話", "牛の話", "豚の話", "羊の話", "やぎの話", "ニワトリの話", "あひるの話", "白鳥の話", "ペンギンの話", "フラミンゴの話", "ライオンの話", "トラの話", "ゾウの話", "キリンの話", "シマウマの話", "カバの話", "サイの話", "パンダの話", "コアラの話", "カンガルーの話", "サルの話", "ゴリラの話", "チンパンジーの話", "熊の話", "オオカミの話", "きつねの話", "たぬきの話", "リスの話", "ハリネズミの話", "モグラの話", "イルカの話", "クジラの話", "サメの話", "タコの話", "イカの話", "カニの話", "エビの話", "クラゲの話", "ヒトデの話", "貝の話", "蝶の話", "とんぼの話", "セミの話", "カブトムシの話", "クワガタの話", "てんとう虫の話", "ハチの話", "アリの話", "クモの話", "カマキリの話", "カエルの話", "ヘビの話", "トカゲの話", "カメの話", "ワニの話", "ヤモリの話", "イモリの話", "ミミズの話", "ナメクジの話", "カタツムリの話", "桜の話", "梅の話", "椿の話", "あじさいの話", "ひまわりの話", "チューリップの話", "バラの話", "タンポポの話", "コスモスの話", "菜の花の話", "松の話", "杉の話", "竹の話", "もみじの話", "いちょうの話", "クローバーの話", "シダの話", "コケの話", "サボテンの話", "観葉植物の話", "森の話", "山の話", "川の話", "海の話", "湖の話", "沼の話", "滝の話", "島の話", "砂浜の話", "岬の話", "雲の話", "雨の話", "雪の話", "風の話", "虹の話", "雷の話", "霧の話", "霜の話", "あられの話", "どしゃ降りの話", "太陽の話", "月の話", "星の話", "流れ星の話", "オーロラの話", "日食の話", "月食の話", "星座の話", "天の川の話", "夕焼けの話", "小学校の話", "中学校の話", "高校の話", "大学の話", "幼稚園の話", "保育園の話", "図書館の話", "美術館の話", "博物館の話", "水族館の話", "動物園の話", "植物園の話", "遊園地の話", "公園の話", "神社の話", "お寺の話", "教会の話", "お城の話", "灯台の話", "展望台の話", "駅の話", "空港の話", "港の話", "バス停の話", "信号の話", "交差点の話", "踏切の話", "トンネルの話", "橋の話", "階段の話", "コンビニの話", "スーパーの話", "八百屋の話", "魚屋の話", "肉屋の話", "パン屋の話", "花屋の話", "本屋の話", "薬局の話", "クリーニング屋の話", "病院の話", "歯医者の話", "美容院の話", "床屋の話", "銭湯の話", "温泉の話", "プールの話", "ジムの話", "ボウリング場の話", "カラオケの話", "ホテルの話", "旅館の話", "民宿の話", "キャンプ場の話", "別荘の話", "屋上の話", "地下室の話", "屋根裏の話", "ベランダの話", "縁側の話", "玄関の話", "廊下の話", "台所の話", "お風呂の話", "トイレの話", "和室の話", "洋室の話", "物置の話", "押入れの話", "クローゼットの話", "電車の話", "新幹線の話", "地下鉄の話", "バスの話", "タクシーの話", "自転車の話", "バイクの話", "車の話", "トラックの話", "救急車の話", "消防車の話", "パトカーの話", "ゴミ収集車の話", "船の話", "ヨットの話", "潜水艦の話", "飛行機の話", "ヘリコプターの話", "気球の話", "ロケットの話", "馬車の話", "人力車の話", "リアカーの話", "三輪車の話", "一輪車の話", "スケボーの話", "ローラースケートの話", "キックボードの話", "そりの話", "観覧車の話", "傘の話", "かさ袋の話", "レインコートの話", "長靴の話", "手袋の話", "マフラーの話", "帽子の話", "めがねの話", "サングラスの話", "コンタクトの話", "時計の話", "腕時計の話", "目覚まし時計の話", "砂時計の話", "カレンダーの話", "手帳の話", "ノートの話", "鉛筆の話", "消しゴムの話", "ボールペンの話", "シャープペンの話", "定規の話", "コンパスの話", "のりの話", "ハサミの話", "カッターの話", "ホッチキスの話", "クリップの話", "付箋の話", "セロテープの話", "包丁の話", "まな板の話", "フライパンの話", "鍋の話", "お玉の話", "フォークの話", "スプーンの話", "箸の話", "お椀の話", "お皿の話", "コップの話", "湯のみの話", "急須の話", "ポットの話", "炊飯器の話", "電子レンジの話", "冷蔵庫の話", "オーブンの話", "トースターの話", "ミキサーの話", "洗濯機の話", "掃除機の話", "アイロンの話", "ドライヤーの話", "扇風機の話", "エアコンの話", "ストーブの話", "こたつの話", "加湿器の話", "除湿機の話", "テレビの話", "ラジオの話", "スピーカーの話", "イヤホンの話", "ヘッドホンの話", "リモコンの話", "電池の話", "コンセントの話", "延長コードの話", "充電器の話", "スマホの話", "パソコンの話", "タブレットの話", "プリンターの話", "コピー機の話", "カメラの話", "ビデオの話", "三脚の話", "双眼鏡の話", "顕微鏡の話", "鏡の話", "くしの話", "ブラシの話", "歯ブラシの話", "歯磨き粉の話", "シャンプーの話", "せっけんの話", "タオルの話", "バスタオルの話", "ハンカチの話", "枕の話", "布団の話", "毛布の話", "シーツの話", "ベッドの話", "ソファの話", "クッションの話", "座布団の話", "椅子の話", "テーブルの話", "ビニール袋の話", "紙袋の話", "リュックの話", "かばんの話", "財布の話", "名刺入れの話", "キーホルダーの話", "ハンガーの話", "物干し竿の話", "洗濯バサミの話", "ロープの話", "ひもの話", "ゴムの話", "針の話", "糸の話", "ボタンの話", "ファスナーの話", "マジックテープの話", "アイロン台の話", "ミシンの話", "釘の話", "ネジの話", "ハンマーの話", "のこぎりの話", "ドライバーの話", "ペンチの話", "スパナの話", "脚立の話", "はしごの話", "のれんの話", "髪の毛の話", "眉毛の話", "まつげの話", "耳の話", "鼻の話", "口の話", "舌の話", "歯の話", "のどの話", "首の話", "肩の話", "腕の話", "ひじの話", "手の話", "指の話", "爪の話", "お腹の話", "背中の話", "腰の話", "お尻の話", "足の話", "ひざの話", "くるぶしの話", "かかとの話", "足の裏の話", "しっぽの話", "くしゃみの話", "あくびの話", "しゃっくりの話", "いびきの話", "汗の話", "涙の話", "鼻水の話", "息の話", "声の話", "笑い声の話", "咳払いの話", "ため息の話", "しわの話", "ほくろの話", "嘘の話", "本当の話", "秘密の話", "約束の話", "勘違いの話", "思い違いの話", "妄想の話", "空想の話", "夢の話", "悪夢の話", "希望の話", "絶望の話", "幸せの話", "悲しみの話", "怒りの話", "驚きの話", "恥の話", "嫉妬の話", "後悔の話", "感謝の話", "好きの話", "嫌いの話", "得意の話", "苦手の話", "退屈の話", "暇の話", "忙しさの話", "のんびりの話", "急ぎの話", "焦りの話", "始まりの話", "終わりの話", "出会いの話", "別れの話", "記念日の話", "誕生日の話", "記念の話", "贈り物の話", "お返しの話", "おせっかいの話", "優しさの話", "厳しさの話", "強さの話", "弱さの話", "勇気の話", "怖さの話", "運の話", "縁の話", "タイミングの話", "間の話", "迷子の話", "行列の話", "渋滞の話", "遅刻の話", "早起きの話", "寝坊の話", "二度寝の話", "昼寝の話", "夜更かしの話", "徹夜の話", "無駄の話", "贅沢の話", "節約の話", "得の話", "損の話", "おつりの話", "小銭の話", "ポイントの話", "クーポンの話", "セールの話", "引っ越しの話", "旅行の話", "出張の話", "ドライブの話", "散歩の話", "登山の話", "海水浴の話", "花見の話", "紅葉狩りの話", "初詣の話", "祭りの話", "花火の話", "運動会の話", "遠足の話", "修学旅行の話", "入学式の話", "卒業式の話", "結婚式の話", "お葬式の話", "同窓会の話", "デートの話", "告白の話", "プロポーズの話", "ケンカの話", "仲直りの話", "泣いた話", "笑った話", "褒められた話", "怒られた話", "失敗の話", "成功の話", "挑戦の話", "発見の話", "発明の話", "練習の話", "本番の話", "リハーサルの話", "予習の話", "復習の話", "暗記の話", "片付けの話", "掃除の話", "洗濯の話", "料理の話", "買い物の話", "ゴミ出しの話", "水やりの話", "草むしりの話", "DIYの話", "模様替えの話", "苗字の話", "名前の話", "あだ名の話", "出席番号の話", "クラス替えの話", "席替えの話", "班分けの話", "給食の話", "掃除当番の話", "委員会の話", "宿題の話", "テストの話", "通知表の話", "卒業文集の話", "学園祭の話", "文化祭の話", "体育祭の話", "部活の話", "塾の話", "習い事の話", "アルバイトの話", "就職の話", "転職の話", "退職の話", "昇進の話", "異動の話", "出向の話", "研修の話", "会議の話", "休憩の話", "趣味の話", "読書の話", "映画鑑賞の話", "ドラマの話", "アニメの話", "漫画の話", "ゲームの話", "パズルの話", "手品の話", "マジックの話", "プロレスの話", "相撲の話", "ボクシングの話", "柔道の話", "剣道の話", "空手の話", "野球の話", "サッカーの話", "バスケの話", "バレーの話", "テニスの話", "卓球の話", "バドミントンの話", "ゴルフの話", "スキーの話", "スノボーの話", "水泳の話", "陸上の話", "マラソンの話", "体操の話", "ピアノの話", "ギターの話", "バイオリンの話", "ドラムの話", "歌の話", "合唱の話", "ダンスの話", "バレエの話", "写真の話", "絵の話", "書道の話", "茶道の話", "華道の話", "折り紙の話", "切り絵の話", "編み物の話", "ガーデニングの話", "釣りの話", "キャンプの話", "穴の話", "しま模様の話", "水玉の話", "チェックの話", "柄の話", "色の話", "形の話", "音の話", "においの話", "味の話", "触り心地の話", "重さの話", "軽さの話", "硬さの話", "柔らかさの話", "温度の話", "ぬるさの話", "湿気の話", "乾燥の話", "億万長者の話", "宝物の話", "コレクションの話", "お土産の話", "ノベルティの話", "景品の話", "くじの話", "抽選の話", "じゃんけんの話", "あみだくじの話", "発酵の話", "熟成の話", "冷凍の話", "解凍の話", "レンジでチンの話", "煮込みの話", "焼き加減の話", "隠し味の話", "おかわりの話", "食べ過ぎの話", "どっちとも取れる話", "どうでもいい話", "ありえない話", "ややこしい話", "めんどくさい話", "気まずい話", "気が利く話", "間に合った話", "しくじった話", "運がいい話", "口ぐせの話", "方言の話", "早口言葉の話", "だじゃれの話", "しりとりの話", "なぞなぞの話", "クイズの話", "占いの話", "手相の話", "おみくじの話"];
+
+(function(){
+  const reel = document.getElementById('reel');
+  const reelWindow = document.getElementById('reelWindow');
+  const spinBtn = document.getElementById('spinBtn');
+  const mouthWrap = document.getElementById('mouthWrap');
+
+  let spinning = false;
+  let lastIndex = -1;
+
+  // テーマをランダムに取得
+  function pickRandom(){
+    let i;
+    do { i = Math.floor(Math.random() * THEMES.length); } while(i === lastIndex && THEMES.length > 1);
+    lastIndex = i;
+    return i;
+  }
+
+  // 初期表示（ランダムなテーマを中央に）
+  function placeIdle(){
+    reel.innerHTML = '';
+    const item = document.createElement('div');
+    item.className = 'reel-item';
+    item.textContent = THEMES[pickRandom()];
+    item.style.top = '50%';
+    item.style.transform = 'translate(0, -50%)';
+    reel.appendChild(item);
+  }
+
+  // スロット風のスピン演出
+  function spin(){
+    if(spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+
+    const duration = 2200; // ms
+    const start = performance.now();
+    const winH = reelWindow.clientHeight;
+    const itemHeight = Math.max(36, winH * 0.55); // 1コマの高さ
+
+    reel.innerHTML = '';
+    
+    // 表示中のアイテムを管理
+    let currentItems = [];
+    function makeItem(text, y){
+      const el = document.createElement('div');
+      el.className = 'reel-item';
+      el.textContent = text;
+      el.style.top = '50%';
+      el.style.transform = `translate(0, calc(-50% + ${y}px))`;
+      el.style.height = itemHeight + 'px';
+      el.style.lineHeight = itemHeight + 'px';
+      reel.appendChild(el);
+      return {el, y, text};
+    }
+
+    // イージング関数（ease-out）
+    function ease(t){ return 1 - Math.pow(1 - t, 3); }
+
+    let totalShift = 0; 
+
+    // 初期アイテム配置
+    for(let i = -2; i <= 2; i++){
+      currentItems.push(makeItem(THEMES[Math.floor(Math.random()*THEMES.length)], i * itemHeight));
+    }
+
+    let raf;
+    let lastTime = start;
+
+    function frame(now){
+      const elapsed = now - start;
+      const deltaTime = now - lastTime;
+      lastTime = now;
+      const t = Math.min(elapsed / duration, 1);
+      const eased = ease(t);
+
+      const totalDistance = itemHeight * 18; // 回転させる総距離
+      const target = totalDistance * eased;
+      const delta = target - totalShift;
+      totalShift = target;
+
+      // 速度に応じたモーションブラー効果（残像感）
+      const speed = delta / (deltaTime || 16);
+      const stretch = Math.max(1, 1 + speed * 0.05);
+      const blurStr = speed > 1.5 ? 'blur(1px)' : 'none';
+
+      // アイテムの移動
+      currentItems.forEach(it => {
+        it.y -= delta;
+        it.el.style.transform = `translate(0, calc(-50% + ${it.y}px)) scaleY(${stretch})`;
+        it.el.style.filter = blurStr;
+      });
+
+      // 画面上部へ消えたものを削除
+      currentItems = currentItems.filter(it => {
+        if(it.y < -itemHeight * 2.5){
+          it.el.remove();
+          return false;
+        }
+        return true;
+      });
+
+      // 画面下部にアイテムを適切に補充する
+      let currentLowest = currentItems.reduce((max, it) => Math.max(max, it.y), -Infinity);
+      while(currentLowest < itemHeight * 2 || currentItems.length < 5){
+        const newY = currentLowest + itemHeight;
+        let txt = THEMES[Math.floor(Math.random()*THEMES.length)];
+        currentItems.push(makeItem(txt, newY));
+        currentLowest = newY; // 基準値を更新して無限ループを防ぐ
+      }
+
+      if(t < 1){
+        raf = requestAnimationFrame(frame);
+      } else {
+        // 停止処理
+        let closest = currentItems[0];
+        for(const it of currentItems){
+          if(Math.abs(it.y) < Math.abs(closest.y)) closest = it;
+        }
+        
+        const snap = closest.y;
+        currentItems.forEach(it => {
+          it.y -= snap;
+          it.el.style.filter = 'none';
+          
+          if (it === closest) {
+            // アニメーションのtransform設定と干渉しないようにインライン設定を削除
+            it.el.style.transform = '';
+          } else {
+            it.el.style.transform = `translate(0, calc(-50% + ${it.y}px))`;
+            // 結果以外のアイテムを非表示にする
+            it.el.style.opacity = '0';
+          }
+        });
+        
+        // 止まった瞬間に口の中で「ぬるっと」拡大表示
+        closest.el.classList.add('result-pop');
+        
+        if(navigator.vibrate) navigator.vibrate([10, 40, 15]);
+
+        spinBtn.textContent = 'もう一回';
+        spinBtn.disabled = false;
+        spinning = false;
+      }
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  placeIdle();
+
+  spinBtn.addEventListener('click', spin);
+  mouthWrap.addEventListener('click', () => {
+    if(!spinning) spin();
+  });
+
+  // ダブルタップズーム防止
+  let lastTouch = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    if(now - lastTouch < 350){ e.preventDefault(); }
+    lastTouch = now;
+  }, {passive: false});
+
+})();
+</script>
+</body>
+</html>
